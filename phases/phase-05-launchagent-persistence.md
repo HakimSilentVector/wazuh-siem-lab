@@ -33,9 +33,9 @@ It's simple, which is part of why it's popular:
 
 One important platform quirk up front: macOS does not honor Wazuh's realtime syscheck flag. The agent logs a realtime-unsupported warning when you try. So everything here relies on **scheduled** scans, not realtime. That detail ends up mattering a lot.
 
-![Agent syscheck configuration showing the user LaunchAgents directory under monitoring](images/P5-03_agent-ossec-syscheck-preedit.png)
+![Agent syscheck configuration before the Phase 5 edit, showing the directory carried over from Phase 4](images/P5-03_agent-ossec-syscheck-preedit.png)
 
-*The agent syscheck config, with the user LaunchAgents directory added to the monitored set. Sensitive values (username, host, addresses) are redacted throughout these screenshots; rule IDs, hashes, and ATT&CK details are left intact as evidence.*
+*The agent syscheck config before the Phase 5 edit. It shows the directory carried over from Phase 4 (threatlens-fim); the LaunchAgents directory is added to the monitored set in the edit step that follows. Sensitive values (username, host, addresses) are redacted throughout these screenshots; rule IDs, hashes, and ATT&CK details are left intact as evidence.*
 
 ## Hypothesis
 
