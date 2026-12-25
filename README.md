@@ -18,18 +18,18 @@ This repo is the index. Each phase has its own writeup with the rule, the eviden
 |------|-------|--------------|------------------|
 | 0 to 2 | Server build, zero-trust management plane, agent enrollment | n/a | A reachable, hardened monitoring plane with no public exposure |
 | 3 | SSH brute-force detection | T1110 | Fixed auth log collection, ran a real brute-force, watched Wazuh rules 5710 and 5712 fire, backed it with a custom Python detector |
-| 4 | File Integrity Monitoring | T1565.001 | macOS syscheck does not surface file-modification alerts in this setup. Proven across all three scan paths, not assumed. |
-| 5 | LaunchAgent persistence | T1543.001 | macOS syscheck does detect file creation (rule 554) via scheduled scan. Creation and modification are different code paths. |
+| 4 | File Integrity Monitoring | T1565.001 | macOS syscheck detects file modification (rule 550) via scheduled scan, with before/after hashes, as long as a scan brackets the change. The earlier "no modification alert" result was a modify-then-restart artifact: scan-on-start re-baselines the file and hides the edit. |
+| 5 | LaunchAgent persistence | T1543.001 | macOS syscheck detects file creation (rule 554) via scheduled scan, verified with full hash metadata and a clean control. |
 | 6 | Custom detection rules | T1543.001 | Took the generic syscheck event and wrote a custom rule in the local range that enriches it into a prioritized, ATT&CK-mapped persistence detection |
 | 7 | Active response | n/a | Automated response chained off the custom rule, with a hard safety rule: nothing destructive binds to a broad trigger |
 | 8 | Remediation | n/a | The destructive action is gated on a narrow, high-confidence trigger built before the response, never after |
 | 9 | Windows agent enrollment | n/a | A second operating system in the detection path |
-| 10 | Windows FIM | T1565.001 | Windows FIM surfaces both creation and modification, the direct contrast to the macOS modification miss from Phase 4 |
+| 10 | Windows FIM | T1565.001 | Windows FIM surfaces both creation and modification in realtime, unlike macOS where modification detection depends on scan continuity (Phase 4) |
 | 11 | Who-data attribution | T1070 | Upgraded Windows FIM to who-data, so the modification alert now carries the actor: the user, the process, and the PID |
 
 ## Headline findings
 
-**The macOS create-versus-modify boundary (Phases 4 and 5).** A matched pair proving macOS Wazuh FIM catches a newly created file but not tampering with an existing one. Defender takeaway: it is viable for detecting new persistence, but it cannot be trusted to catch edits to a file that is already there. That is the kind of limitation you only learn by testing every path and reading the logs, not by trusting the docs.
+**macOS FIM depends on scan continuity (Phases 4 and 5).** macOS has no realtime FIM (syscheck logs the 6908 "ignoring realtime" warning), so detection runs on scheduled scans only. Those scans catch both creation (rule 554) and modification (rule 550, with before/after hashes), but a modification is only reported when one scan baselines the file and a later scan in the same continuous agent run sees the change. An agent restart in between re-baselines the file and silently hides the edit. Defender takeaway: a quiet dashboard means "not observed in a comparable scan pair," not "not tampered with." I found this by retesting the one scan path I had originally skipped, which is what had made the first "macOS misses modification" conclusion wrong.
 
 **From a generic alert to a prioritized detection (Phase 6).** The vendor syscheck event fires on any new file in the watched directory with no severity and no context. I wrote a custom rule that chains off it, escalates the level so it crosses the alerting threshold, and maps it to the ATT&CK technique. That is the step from reading alerts to engineering them.
 
