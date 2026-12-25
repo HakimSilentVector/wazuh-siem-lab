@@ -90,9 +90,9 @@ And the three legitimate plists? They stayed quiet. One clean addition, zero fal
 
 ## What I found
 
-macOS Wazuh syscheck detects file creation (rule 554) through a scheduled scan. But in the exact same setup, it does not detect file modification (rule 550), which I'd established in the previous phase. Creation and modification run through different syscheck code paths, and on this macOS agent, creation gets caught while modification slips through.
+macOS Wazuh syscheck detects file creation (rule 554) through a scheduled scan, with full metadata and a matching hash. Detection here runs on scheduled scans only, because macOS does not honor realtime FIM. A later retest, which corrected an earlier Phase 4 result, confirmed that scheduled scans also catch file modification (rule 550), as long as one scan baselines the file and a later scan in the same continuous agent run sees the change. So creation is covered, and so is modification, with one caveat: the detection depends on scan continuity.
 
-So here's the defender takeaway: for macOS LaunchAgent persistence (T1543.001), Wazuh FIM is a solid detection for a freshly planted plist, but you can't lean on it to catch someone tampering with an existing one. Treat "new LaunchAgent" as covered, and treat "modified LaunchAgent" as a blind spot you need to close another way.
+So here's the defender takeaway: for macOS LaunchAgent persistence (T1543.001), Wazuh FIM catches both a freshly planted plist and a modified one via scheduled scan. The real limit is timing, not coverage. With no realtime FIM on macOS, detection only happens on the scan interval, and an agent restart between the change and the next scan re-baselines the file and silently closes the window. Treat macOS FIM as scheduled-only coverage, and make sure nothing, a restart included, breaks scan continuity.
 
 ## Cleanup
 
@@ -111,11 +111,11 @@ So here's the defender takeaway: for macOS LaunchAgent persistence (T1543.001), 
 ## What I'd build next
 
 - A custom detection rule to turn the generic 554 into a prioritized, ATT&CK-mapped LaunchAgent-persistence alert. Raw 554 fires on any new plist, including the benign ones, at a low severity. Detection engineering is what turns that into a tiered, actionable alert.
-- Closing the modification blind spot, for example Windows FIM through a different code path, or who-data actor attribution to answer "who changed it."
+- Comparing against Windows FIM, which catches modification in realtime through a different mechanism, and layering who-data actor attribution to answer "who changed it."
 
 ## Key lessons
 
 1. Always run a control group. "The alert fired" doesn't mean much until the benign baseline stays silent.
 2. Prove the chain of evidence. Match the alert's hash to the file on disk instead of assuming they're the same.
 3. Validate the pipeline before you trust a negative. A dead manager looks identical to "no detection."
-4. Know your platform's quirks. macOS ignores realtime FIM, and creation and modification are not the same detection path.
+4. Know your platform's quirks. macOS ignores realtime FIM, so all detection here rides on scheduled scans, and scan continuity is the thing that makes or breaks whether a modification is caught.
